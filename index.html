@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>My Financials</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, 'Segoe UI', 'Roboto', 'Arial', sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: #f1f5f9;
+    }
+
+    .app-header {
+      background: linear-gradient(98deg, #1e293b 0%, #0f172a 100%);
+      color: white;
+      padding: 1rem 1.5rem;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+    }
+
+    .app-header h2 {
+      margin: 0;
+      font-weight: 600;
+      font-size: 1.5rem;
+    }
+
+    .app-header p {
+      margin: 0.25rem 0 0;
+      font-size: 0.85rem;
+      opacity: 0.8;
+    }
+
+    .tabs-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      background: white;
+      padding: 0.75rem 1.5rem;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .tab-btn {
+      padding: 0.6rem 1.2rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-radius: 40px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+      color: #334155;
+    }
+
+    .tab-btn.active {
+      background: #2563eb;
+      color: white;
+      box-shadow: 0 4px 8px rgba(37,99,235,0.2);
+    }
+
+    .page {
+      display: none;
+      padding: 1.8rem 1.5rem;
+      animation: fade 0.2s ease;
+    }
+
+    .page.show {
+      display: block;
+    }
+
+    @keyframes fade {
+      from { opacity: 0; transform: translateY(6px);}
+      to { opacity: 1; transform: translateY(0);}
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1.2rem;
+      margin-bottom: 2rem;
+    }
+
+    .stat-card {
+      background: white;
+      border-radius: 1.2rem;
+      padding: 1.2rem 1rem;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      border: 1px solid #e2e8f0;
+    }
+
+    .stat-card h4 {
+      margin: 0 0 0.5rem 0;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #475569;
+    }
+
+    .stat-amount {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .table-wrapper {
+      overflow-x: auto;
+      border-radius: 1rem;
+      background: white;
+      border: 1px solid #e2e8f0;
+      margin: 1rem 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    th, td {
+      padding: 12px 12px;
+      text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+
+    th {
+      background-color: #f8fafc;
+      font-weight: 600;
+      color: #1e293b;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 50px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .paid { background: #dcfce7; color: #15803d; }
+    .due { background: #fed7aa; color: #b45309; }
+    .overdue { background: #fee2e2; color: #b91c1c; }
+    .waiting { background: #e0e7ff; color: #1e40af; }
+    .pending-stmt { background: #f1f5f9; color: #475569; }
+
+    button {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 6px 12px;
+      border-radius: 40px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: 0.1s;
+    }
+
+    button.primary {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: white;
+    }
+
+    button.primary:hover {
+      background: #1d4ed8;
+    }
+
+    button.small {
+      padding: 4px 10px;
+      font-size: 0.7rem;
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: center;
+      margin-bottom: 1.5rem;
+      background: white;
+      padding: 1rem;
+      border-radius: 1rem;
+      border: 1px solid #e2e8f0;
+    }
+
+    input, select {
+      padding: 8px 12px;
+      border-radius: 28px;
+      border: 1px solid #cbd5e1;
+      background: white;
+    }
+
+    .inline-edit {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .inline-edit input {
+      width: 110px;
+      padding: 5px 8px;
+      font-size: 0.8rem;
+    }
+
+    .add-section {
+      background: white;
+      padding: 1.25rem;
+      border-radius: 1rem;
+      margin-top: 1.8rem;
+      border: 1px solid #e2e8f0;
+    }
+
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+    }
+
+    .info-note {
+      background: #eef2ff;
+      padding: 8px 14px;
+      border-radius: 28px;
+      font-size: 0.75rem;
+      color: #1e3a8a;
+      margin-bottom: 1rem;
+    }
+  
+    .setup-box{background:#fefce8;border:1px solid #fde047;padding:20px;border-radius:12px;margin-top:20px}
+    .api-input{width:100%;padding:10px;border:2px solid #2563eb;border-radius:8px;font-family:monospace;margin:10px 0}
+
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <h2>💳 My Financials</h2>
+  <p>Manage cards & loans | Track monthly dues</p>
+</div>
+
+<div class="tabs-container">
+  <button class="tab-btn active" data-tab="planner">📅 Monthly Planner</button>
+  <button class="tab-btn" data-tab="cards">💳 Manage Cards</button>
+  <button class="tab-btn" data-tab="loans">🏦 Manage Loans</button>
+  <button class="tab-btn" data-tab="setup">⚙️ Setup API</button>
+</div>
+
+<!-- MONTHLY PLANNER (with Financial Snapshot) -->
+<div id="planner" class="page show">
+  <h3>📋 Monthly Planner</h3>
+  
+  <!-- Financial Snapshot inside planner -->
+  <div class="stats-grid" id="financialSnapshot">
+    <div class="stat-card"><h4>💰 Total Due</h4><div class="stat-amount" id="totalDue">₹0</div></div>
+    <div class="stat-card"><h4>💳 Cards Due</h4><div class="stat-amount" id="cardDue">₹0</div></div>
+    <div class="stat-card"><h4>🏦 Loans Due</h4><div class="stat-amount" id="loanDue">₹0</div></div>
+    <div class="stat-card"><h4>⏳ Pending (Unpaid)</h4><div class="stat-amount" id="pending">₹0</div></div>
+  </div>
+  
+  <div class="filter-bar">
+    <label>📅 Month:</label>
+    <input type="month" id="plannerMonthFilter">
+    <label>👤 Owner:</label>
+    <select id="ownerFilter">
+      <option value="all">All</option>
+      <option value="Anwar">Anwar</option>
+      <option value="Riya">Riya</option>
+    </select>
+    <button id="exportExcelBtn" class="primary">📎 Export CSV</button>
+  </div>
+  <div class="info-note">
+    💡 <strong>Smart logic:</strong> Cards appear in the month of their <strong>due date</strong>.  
+    ✅ "Set Amount" appears only after statement generation date has passed.  
+    ✅ If due amount is ₹0, it auto-marks as "Paid".  
+    ✅ Inline editor supports zero values and corrections.
+  </div>
+  <div class="table-wrapper">
+    <table id="plannerTable">
+      <thead>
+        <tr><th>Due Date</th><th>Type</th><th>Owner</th><th>Bank</th><th>Name</th><th>Amount (₹)</th><th>Status</th><th>Action</th></tr>
+      </thead>
+      <tbody id="plannerTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- MANAGE CARDS -->
+<div id="cards" class="page">
+  <h3>💳 Credit Cards Master</h3>
+  <div class="table-wrapper">
+    <table id="cardsTable">
+      <thead><tr><th>Owner</th><th>Bank</th><th>Card Name</th><th>Statement Day</th><th>Grace Days</th><th>Actions</th></tr></thead>
+      <tbody id="cardsTbody"></tbody>
+    </table>
+  </div>
+  <div class="add-section">
+    <h4>➕ Add New Credit Card</h4>
+    <div class="form-row">
+      <select id="newCardOwner"><option>Anwar</option><option>Riya</option></select>
+      <input type="text" id="newCardBank" placeholder="Bank" value="HDFC">
+      <input type="text" id="newCardName" placeholder="Card Name" value="New Card">
+      <input type="number" id="newCardStmtDay" placeholder="Statement Day (1-31)" value="12">
+      <input type="number" id="newCardGrace" placeholder="Grace Days" value="20">
+      <button id="addCardBtn" class="primary">➕ Add Card</button>
+    </div>
+  </div>
+</div>
+
+<!-- MANAGE LOANS -->
+<div id="loans" class="page">
+  <h3>🏦 Loan / EMI Master</h3>
+  <div class="table-wrapper">
+    <table id="loansTable">
+      <thead><tr><th>Owner</th><th>Bank / Lender</th><th>Reason</th><th>Due Day</th><th>Amount (₹)</th><th>Actions</th></tr></thead>
+      <tbody id="loansTbody"></tbody>
+    </table>
+  </div>
+  <div class="add-section">
+    <h4>➕ Add New Loan</h4>
+    <div class="form-row">
+      <select id="newLoanOwner"><option>Anwar</option><option>Riya</option></select>
+      <input type="text" id="newLoanBank" placeholder="Lender" value="HDFC">
+      <input type="text" id="newLoanReason" placeholder="Reason" value="Personal">
+      <input type="number" id="newLoanDueDay" placeholder="Due day (1-31)" value="5">
+      <input type="number" id="newLoanAmount" placeholder="Amount ₹" value="5000">
+      <button id="addLoanBtn" class="primary">➕ Add Loan</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- SETUP API -->
+<div id="setup" class="page">
+  <h3>⚙️ Setup API</h3>
+  <div class="setup-box">
+    <h4>Google Apps Script Web App URL</h4>
+    <input type="text" id="apiUrlInput" class="api-input" placeholder="Paste Apps Script URL">
+    <button id="saveApiUrl" class="primary">💾 Save API URL</button>
+    <div id="apiStatus" style="margin-top:10px;"></div>
+  </div>
+</div>
+
+<script>
+  // ----- MASTER DATA (All cards included) -----
+  let cardMasters = [
+    {owner:"Anwar", bank:"HDFC", card:"Millennia", statementDay:12, grace:20},
+    {owner:"Anwar", bank:"HDFC", card:"Swiggy", statementDay:12, grace:20},
+    {owner:"Riya", bank:"ICICI", card:"Amazon", statementDay:12, grace:18},
+    {owner:"Anwar", bank:"AXIS", card:"Airtel", statementDay:15, grace:20},
+    {owner:"Anwar", bank:"ICICI", card:"Amazon", statementDay:18, grace:18},
+    {owner:"Anwar", bank:"SBI", card:"IRCTC", statementDay:17, grace:20},
+    {owner:"Riya", bank:"HDFC", card:"Moneyback", statementDay:21, grace:20},
+    {owner:"Anwar", bank:"ICICI", card:"Platinum", statementDay:25, grace:18},
+    {owner:"Anwar", bank:"ICICI", card:"Rupay", statementDay:28, grace:18}
+  ];
+
+  let loanMasters = [
+    {owner:"Anwar", bank:"CRED", reason:"Marriage", dueDay:5, amount:11180},
+    {owner:"Anwar", bank:"HDFC", reason:"Scooty", dueDay:1, amount:8592},
+    {owner:"Riya", bank:"HDFC", reason:"Bullet", dueDay:5, amount:16203},
+    {owner:"Riya", bank:"CRED", reason:"Pravee", dueDay:3, amount:27314}
+  ];
+
+  let monthlyEntries = JSON.parse(localStorage.getItem("monthlyEntries_V6") || "{}");
+  let API_URL = localStorage.getItem("finance_api_url") || "https://script.google.com/macros/s/AKfycby7Faa8Hzrv-zUZiywKl5KywvYkY3WuQ6pDR-DhbKHT0wGxOrt6KtgYXd6qLQvKUm_6/exec";
+  function saveEntries() { localStorage.setItem("monthlyEntries_V6", JSON.stringify(monthlyEntries)); }
+
+  function cardUniqueId(card) { return `card_${card.owner}_${card.bank}_${card.card}`; }
+  function loanUniqueId(loan) { return `loan_${loan.owner}_${loan.reason}_${loan.bank}`; }
+  function keyOf(type, uniqueId, month) { return `${type}_${uniqueId}_${month}`; }
+
+  // Calculate due date for a card based on statement month and grace period
+  function calculateDueDate(card, statementYear, statementMonth) {
+    let stmtDate = new Date(statementYear, statementMonth - 1, card.statementDay);
+    let dueDate = new Date(stmtDate);
+    dueDate.setDate(stmtDate.getDate() + card.grace);
+    return dueDate;
+  }
+
+  // For a given target month/year, find if this card has a due date in that month
+  function getCardDueDateForTargetMonth(card, targetYear, targetMonth) {
+    for (let stmtMonthOffset of [-1, 0]) {
+      let stmtMonth = targetMonth + stmtMonthOffset;
+      let stmtYear = targetYear;
+      if (stmtMonth < 1) {
+        stmtMonth = 12;
+        stmtYear = targetYear - 1;
+      }
+      if (stmtMonth > 12) {
+        stmtMonth = 1;
+        stmtYear = targetYear + 1;
+      }
+      
+      let dueDate = calculateDueDate(card, stmtYear, stmtMonth);
+      if (dueDate.getFullYear() === targetYear && dueDate.getMonth() + 1 === targetMonth) {
+        return dueDate;
+      }
+    }
+    return null;
+  }
+
+  // Check if statement has been generated (statement date <= today)
+  function isStatementGenerated(card, dueYear, dueMonth) {
+    for (let stmtMonthOffset of [-1, 0]) {
+      let stmtMonth = dueMonth + stmtMonthOffset;
+      let stmtYear = dueYear;
+      if (stmtMonth < 1) {
+        stmtMonth = 12;
+        stmtYear = dueYear - 1;
+      }
+      if (stmtMonth > 12) {
+        stmtMonth = 1;
+        stmtYear = dueYear + 1;
+      }
+      
+      let dueDate = calculateDueDate(card, stmtYear, stmtMonth);
+      if (dueDate.getFullYear() === dueYear && dueDate.getMonth() + 1 === dueMonth) {
+        let stmtDate = new Date(stmtYear, stmtMonth - 1, card.statementDay);
+        let today = new Date();
+        today.setHours(0, 0, 0, 0);
+        return stmtDate <= today;
+      }
+    }
+    return false;
+  }
+
+  function formatFriendlyDate(date) {
+    const day = date.getDate();
+    let suffix = "th";
+    if (day === 1 || day === 21 || day === 31) suffix = "st";
+    else if (day === 2 || day === 22) suffix = "nd";
+    else if (day === 3 || day === 23) suffix = "rd";
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return `${day}${suffix} ${months[date.getMonth()]}`;
+  }
+
+  function getPlannerRows(monthStr, ownerFilter = "all") {
+    if (!monthStr) return [];
+    const [viewYear, viewMonth] = monthStr.split("-").map(Number);
+    const rows = [];
+
+    // LOANS
+    loanMasters.forEach(loan => {
+      if (ownerFilter !== "all" && loan.owner !== ownerFilter) return;
+      let dueDate = new Date(viewYear, viewMonth - 1, loan.dueDay);
+      if (dueDate.getMonth() !== viewMonth - 1) {
+        dueDate = new Date(viewYear, viewMonth, 0);
+      }
+      const uniqueId = loanUniqueId(loan);
+      const k = keyOf("loan", uniqueId, monthStr);
+      let entry = monthlyEntries[k] || { amount: loan.amount, paid: false };
+      let amountVal = (entry.amount !== undefined && entry.amount !== null) ? entry.amount : loan.amount;
+      let paidStatus = entry.paid;
+      
+      if (amountVal === 0 && !paidStatus) {
+        paidStatus = true;
+        entry.paid = true;
+        monthlyEntries[k] = entry;
+        saveEntries();
+      }
+      
+      rows.push({
+        dueDateObj: dueDate,
+        dueDisplay: formatFriendlyDate(dueDate),
+        rawDate: dueDate.toISOString().slice(0, 10),
+        type: "Loan",
+        owner: loan.owner,
+        bank: loan.bank,
+        name: loan.reason,
+        amount: amountVal,
+        paid: paidStatus,
+        key: k,
+        editable: true
+      });
+    });
+
+    // CARDS
+    cardMasters.forEach(card => {
+      if (ownerFilter !== "all" && card.owner !== ownerFilter) return;
+      
+      const dueDate = getCardDueDateForTargetMonth(card, viewYear, viewMonth);
+      if (!dueDate) return;
+      
+      const uniqueId = cardUniqueId(card);
+      const k = keyOf("card", uniqueId, monthStr);
+      let entry = monthlyEntries[k] || { amount: null, paid: false };
+      let statementGenerated = isStatementGenerated(card, viewYear, viewMonth);
+      
+      let currentAmount = (entry.amount !== undefined && entry.amount !== null) ? entry.amount : null;
+      let paidStatus = entry.paid || false;
+      
+      if (currentAmount === 0 && !paidStatus) {
+        paidStatus = true;
+        entry.paid = true;
+        monthlyEntries[k] = entry;
+        saveEntries();
+      }
+      
+      const needsAmount = (currentAmount === null || currentAmount === undefined);
+      
+      rows.push({
+        dueDateObj: dueDate,
+        dueDisplay: formatFriendlyDate(dueDate),
+        rawDate: dueDate.toISOString().slice(0, 10),
+        type: "Card",
+        owner: card.owner,
+        bank: card.bank,
+        name: card.card,
+        amount: currentAmount,
+        paid: paidStatus,
+        key: k,
+        statementGenerated: statementGenerated,
+        needsAmount: needsAmount,
+        editable: true
+      });
+    });
+    
+    rows.sort((a, b) => a.dueDateObj - b.dueDateObj);
+    return rows;
+  }
+
+  // Update financial snapshot (inside planner)
+  function updateFinancialSnapshot(rows) {
+    let totalDue = 0, cardDue = 0, loanDue = 0, pending = 0;
+    rows.forEach(r => {
+      if (r.amount !== null && typeof r.amount === 'number') {
+        totalDue += r.amount;
+        if (r.type === "Card") cardDue += r.amount;
+        else loanDue += r.amount;
+        if (!r.paid) pending += r.amount;
+      }
+    });
+    document.getElementById("totalDue").innerHTML = `₹${totalDue.toLocaleString()}`;
+    document.getElementById("cardDue").innerHTML = `₹${cardDue.toLocaleString()}`;
+    document.getElementById("loanDue").innerHTML = `₹${loanDue.toLocaleString()}`;
+    document.getElementById("pending").innerHTML = `₹${pending.toLocaleString()}`;
+  }
+
+  // Inline editor for amount
+  function createInlineEditor(rowKey, currentAmount, onSave) {
+    const container = document.createElement('div');
+    container.className = 'inline-edit';
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.value = (currentAmount !== null && currentAmount !== undefined) ? currentAmount : '';
+    input.placeholder = 'Amount';
+    input.step = '1';
+    const saveBtn = document.createElement('button');
+    saveBtn.textContent = 'Save';
+    saveBtn.className = 'small';
+    saveBtn.style.background = '#2563eb';
+    saveBtn.style.color = 'white';
+    const cancelBtn = document.createElement('button');
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.className = 'small';
+    container.appendChild(input);
+    container.appendChild(saveBtn);
+    container.appendChild(cancelBtn);
+    
+    saveBtn.onclick = () => {
+      let rawValue = input.value.trim();
+      let newAmount = rawValue === '' ? null : parseFloat(rawValue);
+      if (rawValue !== '' && isNaN(newAmount)) {
+        alert("Please enter a valid number");
+        return;
+      }
+      onSave(newAmount);
+    };
+    cancelBtn.onclick = () => renderPlanner();
+    return container;
+  }
+
+  function renderPlanner() {
+    const month = document.getElementById("plannerMonthFilter").value;
+    const owner = document.getElementById("ownerFilter").value;
+    if (!month) return;
+    const rowsData = getPlannerRows(month, owner);
+    updateFinancialSnapshot(rowsData);
+    
+    const tbody = document.getElementById("plannerTbody");
+    tbody.innerHTML = "";
+    const todayDate = new Date().toISOString().slice(0, 10);
+    
+    rowsData.forEach(r => {
+      const row = tbody.insertRow();
+      row.insertCell(0).innerText = r.dueDisplay;
+      row.insertCell(1).innerText = r.type;
+      row.insertCell(2).innerText = r.owner;
+      row.insertCell(3).innerText = r.bank;
+      row.insertCell(4).innerText = r.name;
+      
+      const amountCell = row.insertCell(5);
+      let statusText = "", statusClass = "";
+      let actionHtml = "";
+      
+      if (r.type === "Card") {
+        if (!r.statementGenerated) {
+          statusText = "⏳ Statement not generated";
+          statusClass = "pending-stmt";
+          amountCell.innerText = "—";
+          actionHtml = `<button disabled style="opacity:0.5;">🔒 Await stmt</button>`;
+        } 
+        else if (r.needsAmount) {
+          statusText = "Amount pending";
+          statusClass = "waiting";
+          amountCell.innerText = "—";
+          actionHtml = `<button class="set-amount-btn" data-key="${r.key}">💰 Set Amount</button>`;
+        }
+        else {
+          amountCell.innerText = `₹${r.amount.toLocaleString()}`;
+          if (r.paid) {
+            statusText = "Paid ✓";
+            statusClass = "paid";
+            actionHtml = `<button class="toggle-paid-btn" data-key="${r.key}">↩️ Undo</button>
+                          <button class="edit-amount-btn" data-key="${r.key}" style="margin-left:6px;">✏️ Edit</button>`;
+          } else {
+            if (r.rawDate < todayDate) {
+              statusText = "Overdue!";
+              statusClass = "overdue";
+            } else {
+              statusText = "Due";
+              statusClass = "due";
+            }
+            actionHtml = `<button class="toggle-paid-btn" data-key="${r.key}">✅ Mark Paid</button>
+                          <button class="edit-amount-btn" data-key="${r.key}" style="margin-left:6px;">✏️ Edit</button>`;
+          }
+        }
+      } else {
+        amountCell.innerText = `₹${r.amount.toLocaleString()}`;
+        if (r.paid) {
+          statusText = "Paid ✓";
+          statusClass = "paid";
+          actionHtml = `<button class="toggle-paid-btn" data-key="${r.key}">↩️ Undo</button>
+                        <button class="edit-amount-btn" data-key="${r.key}" style="margin-left:6px;">✏️ Edit</button>`;
+        } else {
+          if (r.rawDate < todayDate) {
+            statusText = "Overdue!";
+            statusClass = "overdue";
+          } else {
+            statusText = "Due";
+            statusClass = "due";
+          }
+          actionHtml = `<button class="toggle-paid-btn" data-key="${r.key}">✅ Mark Paid</button>
+                        <button class="edit-amount-btn" data-key="${r.key}" style="margin-left:6px;">✏️ Edit</button>`;
+        }
+      }
+      
+      const statusCell = row.insertCell(6);
+      statusCell.innerHTML = `<span class="status-badge ${statusClass}">${statusText}</span>`;
+      const actionCell = row.insertCell(7);
+      actionCell.innerHTML = actionHtml;
+      
+      const setAmountBtn = actionCell.querySelector('.set-amount-btn');
+      if (setAmountBtn) {
+        setAmountBtn.addEventListener('click', () => {
+          const key = setAmountBtn.dataset.key;
+          const editor = createInlineEditor(key, null, (newAmount) => {
+            if (!monthlyEntries[key]) monthlyEntries[key] = { paid: false };
+            monthlyEntries[key].amount = (newAmount !== null && !isNaN(newAmount)) ? newAmount : null;
+            if (monthlyEntries[key].amount === 0) monthlyEntries[key].paid = true;
+            else if (monthlyEntries[key].amount !== null && monthlyEntries[key].amount > 0) monthlyEntries[key].paid = false;
+            saveEntries();
+            renderPlanner();
+          });
+          actionCell.innerHTML = '';
+          actionCell.appendChild(editor);
+        });
+      }
+      
+      const editBtn = actionCell.querySelector('.edit-amount-btn');
+      if (editBtn) {
+        editBtn.addEventListener('click', () => {
+          const key = editBtn.dataset.key;
+          const currentAmt = monthlyEntries[key]?.amount !== undefined ? monthlyEntries[key].amount : null;
+          const editor = createInlineEditor(key, currentAmt, (newAmount) => {
+            if (!monthlyEntries[key]) monthlyEntries[key] = { paid: false };
+            monthlyEntries[key].amount = (newAmount !== null && !isNaN(newAmount)) ? newAmount : null;
+            if (monthlyEntries[key].amount === 0) monthlyEntries[key].paid = true;
+            if (monthlyEntries[key].amount !== null && monthlyEntries[key].amount > 0 && monthlyEntries[key].paid === true) {
+              monthlyEntries[key].paid = false;
+            }
+            saveEntries();
+            renderPlanner();
+          });
+          actionCell.innerHTML = '';
+          actionCell.appendChild(editor);
+        });
+      }
+      
+      const toggleBtn = actionCell.querySelector('.toggle-paid-btn');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+
+          const key = toggleBtn.dataset.key;
+
+          if (!monthlyEntries[key]) {
+
+            monthlyEntries[key] = {
+
+              amount: r.amount,
+              paid: r.paid
+
+            };
+
+          }
+
+          monthlyEntries[key].paid = !monthlyEntries[key].paid;
+
+          saveEntries();
+
+          renderPlanner();
+
+        });
+      }
+    });
+  }
+  
+  function renderCardsManager() {
+    const tbody = document.getElementById("cardsTbody");
+    tbody.innerHTML = "";
+    if (cardMasters.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No cards added. Add a card below.</td></tr>';
+    }
+    cardMasters.forEach((card, idx) => {
+      const row = tbody.insertRow();
+      row.insertCell(0).innerText = card.owner;
+      row.insertCell(1).innerText = card.bank;
+      row.insertCell(2).innerText = card.card;
+      row.insertCell(3).innerText = card.statementDay;
+      row.insertCell(4).innerText = card.grace;
+      const delBtn = document.createElement("button");
+      delBtn.innerText = "Delete";
+      delBtn.style.borderColor = "#ef4444";
+      delBtn.style.color = "#b91c1c";
+      delBtn.onclick = () => { if(confirm("Delete card?")) { cardMasters.splice(idx,1); renderCardsManager(); if(document.getElementById("plannerMonthFilter").value) renderPlanner(); } };
+      row.insertCell(5).appendChild(delBtn);
+    });
+  }
+  
+  function renderLoansManager() {
+    const tbody = document.getElementById("loansTbody");
+    tbody.innerHTML = "";
+    if (loanMasters.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No loans added. Add a loan below.</td></tr>';
+    }
+    loanMasters.forEach((loan, idx) => {
+      const row = tbody.insertRow();
+      row.insertCell(0).innerText = loan.owner;
+      row.insertCell(1).innerText = loan.bank;
+      row.insertCell(2).innerText = loan.reason;
+      row.insertCell(3).innerText = loan.dueDay;
+      row.insertCell(4).innerText = `₹${loan.amount.toLocaleString()}`;
+      const delBtn = document.createElement("button");
+      delBtn.innerText = "Delete";
+      delBtn.style.borderColor = "#ef4444";
+      delBtn.style.color = "#b91c1c";
+      delBtn.onclick = () => { if(confirm("Delete loan?")) { loanMasters.splice(idx,1); renderLoansManager(); if(document.getElementById("plannerMonthFilter").value) renderPlanner(); } };
+      row.insertCell(5).appendChild(delBtn);
+    });
+  }
+  
+  function addNewCard() {
+    const owner = document.getElementById("newCardOwner").value;
+    const bank = document.getElementById("newCardBank").value.trim();
+    const cardName = document.getElementById("newCardName").value.trim();
+    let stmtDay = parseInt(document.getElementById("newCardStmtDay").value);
+    let grace = parseInt(document.getElementById("newCardGrace").value);
+    if (!bank || !cardName || isNaN(stmtDay) || isNaN(grace)) { alert("Fill all fields"); return; }
+    cardMasters.push({ owner, bank, card: cardName, statementDay: Math.min(28, Math.max(1, stmtDay)), grace });
+    renderCardsManager();
+    if (document.getElementById("plannerMonthFilter").value) renderPlanner();
+    document.getElementById("newCardBank").value = "";
+    document.getElementById("newCardName").value = "New Card";
+  }
+  
+  function addNewLoan() {
+    const owner = document.getElementById("newLoanOwner").value;
+    const bank = document.getElementById("newLoanBank").value.trim();
+    const reason = document.getElementById("newLoanReason").value.trim();
+    let dueDay = parseInt(document.getElementById("newLoanDueDay").value);
+    let amount = parseFloat(document.getElementById("newLoanAmount").value);
+    if (!bank || !reason || isNaN(dueDay) || isNaN(amount)) { alert("Fill all fields"); return; }
+    loanMasters.push({ owner, bank, reason, dueDay: Math.min(28, Math.max(1, dueDay)), amount });
+    renderLoansManager();
+    if (document.getElementById("plannerMonthFilter").value) renderPlanner();
+    document.getElementById("newLoanBank").value = "";
+    document.getElementById("newLoanReason").value = "New Loan";
+  }
+  
+  function exportCSV() {
+    const month = document.getElementById("plannerMonthFilter").value;
+    const owner = document.getElementById("ownerFilter").value;
+    if (!month) { alert("Select month"); return; }
+    const rows = getPlannerRows(month, owner);
+    let csv = [["Due Date", "Type", "Owner", "Bank", "Name", "Amount (₹)", "Status"]];
+    rows.forEach(r => {
+      let status = r.paid ? "Paid" : (r.amount ? (r.rawDate < new Date().toISOString().slice(0,10) ? "Overdue" : "Due") : (r.type==="Card" && !r.statementGenerated ? "Statement pending" : "Amount pending"));
+      let amt = (r.amount !== null && typeof r.amount === 'number') ? r.amount : "";
+      csv.push([r.dueDisplay, r.type, r.owner, r.bank, r.name, amt, status]);
+    });
+    const blob = new Blob([csv.map(row => row.map(c => `"${c}"`).join(",")).join("\n")], {type: "text/csv"});
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `planner_${month}_${owner}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+  
+  function init() {
+    const today = new Date();
+
+    let year = today.getFullYear();
+    let month = today.getMonth() + 1;
+
+    // After 25th, show next month
+    if (today.getDate() > 25) {
+      month++;
+
+      if (month > 12) {
+        month = 1;
+        year++;
+      }
+    }
+
+    const defaultMonth =
+      `${year}-${String(month).padStart(2, '0')}`;
+    document.getElementById("plannerMonthFilter").value = defaultMonth;
+    document.getElementById("ownerFilter").value = "all";
+    renderCardsManager();
+    renderLoansManager();
+    renderPlanner();
+    
+    document.getElementById("plannerMonthFilter").addEventListener("change", () => renderPlanner());
+    document.getElementById("ownerFilter").addEventListener("change", () => renderPlanner());
+    document.getElementById("exportExcelBtn").addEventListener("click", exportCSV);
+    document.getElementById("addCardBtn").addEventListener("click", addNewCard);
+    document.getElementById("addLoanBtn").addEventListener("click", addNewLoan);
+    
+    // Tab switching
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".page").forEach(p => p.classList.remove("show"));
+        document.getElementById(target).classList.add("show");
+        document.querySelectorAll(".tab-btn").forEach(t => t.classList.remove("active"));
+        btn.classList.add("active");
+        if (target === "planner") renderPlanner();
+        if (target === "cards") renderCardsManager();
+        if (target === "loans") renderLoansManager();
+      });
+    });
+  }
+  
+
+  document.getElementById("saveApiUrl")?.addEventListener("click", () => {
+    const url = document.getElementById("apiUrlInput").value.trim();
+    if(url && url.includes("script.google.com")){
+      API_URL = url;
+      localStorage.setItem("finance_api_url", url);
+      document.getElementById("apiStatus").innerHTML = "✅ API URL saved";
+    } else {
+      document.getElementById("apiStatus").innerHTML = "❌ Invalid Apps Script URL";
+    }
+  });
+
+  if(document.getElementById("apiUrlInput")){
+    document.getElementById("apiUrlInput").value = API_URL;
+  }
+
+
+  init();
+</script>
+</body>
+</html>
