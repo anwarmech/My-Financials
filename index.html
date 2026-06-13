@@ -243,7 +243,7 @@
   <button class="tab-btn active" data-tab="planner">📅 Monthly Planner</button>
   <button class="tab-btn" data-tab="cards">💳 Manage Cards</button>
   <button class="tab-btn" data-tab="loans">🏦 Manage Loans</button>
-  <button class="tab-btn" data-tab="setup">⚙️ Setup API</button>
+  
 </div>
 
 <!-- MONTHLY PLANNER (with Financial Snapshot) -->
@@ -330,41 +330,83 @@
 </div>
 
 
-<!-- SETUP API -->
-<div id="setup" class="page">
-  <h3>⚙️ Setup API</h3>
-  <div class="setup-box">
-    <h4>Google Apps Script Web App URL</h4>
-    <input type="text" id="apiUrlInput" class="api-input" placeholder="Paste Apps Script URL">
-    <button id="saveApiUrl" class="primary">💾 Save API URL</button>
-    <div id="apiStatus" style="margin-top:10px;"></div>
-  </div>
-</div>
-
 <script>
   // ----- MASTER DATA (All cards included) -----
-  let cardMasters = [
-    {owner:"Anwar", bank:"HDFC", card:"Millennia", statementDay:12, grace:20},
-    {owner:"Anwar", bank:"HDFC", card:"Swiggy", statementDay:12, grace:20},
-    {owner:"Riya", bank:"ICICI", card:"Amazon", statementDay:12, grace:18},
-    {owner:"Anwar", bank:"AXIS", card:"Airtel", statementDay:15, grace:20},
-    {owner:"Anwar", bank:"ICICI", card:"Amazon", statementDay:18, grace:18},
-    {owner:"Anwar", bank:"SBI", card:"IRCTC", statementDay:17, grace:20},
-    {owner:"Riya", bank:"HDFC", card:"Moneyback", statementDay:21, grace:20},
-    {owner:"Anwar", bank:"ICICI", card:"Platinum", statementDay:25, grace:18},
-    {owner:"Anwar", bank:"ICICI", card:"Rupay", statementDay:28, grace:18}
-  ];
+  let cardMasters = [];
+  let loanMasters = [];
+  let monthlyEntries = {};
 
-  let loanMasters = [
-    {owner:"Anwar", bank:"CRED", reason:"Marriage", dueDay:5, amount:11180},
-    {owner:"Anwar", bank:"HDFC", reason:"Scooty", dueDay:1, amount:8592},
-    {owner:"Riya", bank:"HDFC", reason:"Bullet", dueDay:5, amount:16203},
-    {owner:"Riya", bank:"CRED", reason:"Pravee", dueDay:3, amount:27314}
-  ];
+  const API_URL = "https://script.google.com/macros/s/AKfycbyY7G5QLuGrZ9Iroal7GW-MWLWoRbyiHIa1Z5hYia3Afdn5LkvhymLG9_GQF0M7pC-1Qg/exec";
+  function showSyncMessage(msg, isError=false) {
+    console.log(msg);
+    const old = document.getElementById("syncStatusMsg");
+    if (old) old.remove();
+    const div = document.createElement("div");
+    div.id = "syncStatusMsg";
+    div.textContent = msg;
+    div.style.position = "fixed";
+    div.style.right = "14px";
+    div.style.bottom = "14px";
+    div.style.zIndex = "9999";
+    div.style.padding = "10px 14px";
+    div.style.borderRadius = "10px";
+    div.style.background = isError ? "#fee2e2" : "#dcfce7";
+    div.style.color = isError ? "#991b1b" : "#166534";
+    div.style.border = isError ? "1px solid #fca5a5" : "1px solid #86efac";
+    div.style.fontSize = "13px";
+    div.style.boxShadow = "0 4px 12px rgba(0,0,0,0.12)";
+    document.body.appendChild(div);
+    setTimeout(() => div.remove(), 2500);
+  }
 
-  let monthlyEntries = JSON.parse(localStorage.getItem("monthlyEntries_V6") || "{}");
-  let API_URL = localStorage.getItem("finance_api_url") || "https://script.google.com/macros/s/AKfycby7Faa8Hzrv-zUZiywKl5KywvYkY3WuQ6pDR-DhbKHT0wGxOrt6KtgYXd6qLQvKUm_6/exec";
-  function saveEntries() { localStorage.setItem("monthlyEntries_V6", JSON.stringify(monthlyEntries)); }
+  // Do not use application/json here. Google Apps Script Web Apps can fail
+  // CORS preflight from normal browser pages. text/plain avoids that issue.
+  async function postToSheet(payload) {
+    const r = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    const text = await r.text();
+    let data = {};
+    try { data = text ? JSON.parse(text) : {}; } catch(e) { data = { raw: text }; }
+    if (!r.ok || data.success === false || data.error) {
+      throw new Error(data.error || data.message || text || "Google Sheet sync failed");
+    }
+    return data;
+  }
+
+  function saveEntries(){}
+
+  async function loadAllData(){
+    try {
+      const r = await fetch(API_URL + "?t=" + Date.now(), { cache: "no-store" });
+      const data = await r.json();
+      cardMasters = data.cards || [];
+      loanMasters = data.loans || [];
+      monthlyEntries = data.entries || {};
+    } catch (err) {
+      showSyncMessage("Load failed: " + err.message, true);
+      console.error(err);
+    }
+  }
+
+  async function saveEntryToSheet(key,amount,paid){
+    return postToSheet({action:"saveEntry",key,amount,paid});
+  }
+
+  async function addCardToSheet(card){
+    return postToSheet({action:"addCard",...card});
+  }
+  async function deleteCardFromSheet(card){
+    return postToSheet({action:"deleteCard",owner:card.owner,bank:card.bank,card:card.card});
+  }
+  async function addLoanToSheet(loan){
+    return postToSheet({action:"addLoan",...loan});
+  }
+  async function deleteLoanFromSheet(loan){
+    return postToSheet({action:"deleteLoan",owner:loan.owner,bank:loan.bank,reason:loan.reason});
+  }
 
   function cardUniqueId(card) { return `card_${card.owner}_${card.bank}_${card.card}`; }
   function loanUniqueId(loan) { return `loan_${loan.owner}_${loan.reason}_${loan.bank}`; }
@@ -655,12 +697,19 @@
       if (setAmountBtn) {
         setAmountBtn.addEventListener('click', () => {
           const key = setAmountBtn.dataset.key;
-          const editor = createInlineEditor(key, null, (newAmount) => {
+          const editor = createInlineEditor(key, null, async (newAmount) => {
             if (!monthlyEntries[key]) monthlyEntries[key] = { paid: false };
             monthlyEntries[key].amount = (newAmount !== null && !isNaN(newAmount)) ? newAmount : null;
             if (monthlyEntries[key].amount === 0) monthlyEntries[key].paid = true;
             else if (monthlyEntries[key].amount !== null && monthlyEntries[key].amount > 0) monthlyEntries[key].paid = false;
             saveEntries();
+            try {
+              await saveEntryToSheet(key, monthlyEntries[key].amount, monthlyEntries[key].paid);
+              showSyncMessage("Synced to Google Sheet");
+              await loadAllData();
+            } catch (err) {
+              showSyncMessage("Sync failed: " + err.message, true);
+            }
             renderPlanner();
           });
           actionCell.innerHTML = '';
@@ -673,7 +722,7 @@
         editBtn.addEventListener('click', () => {
           const key = editBtn.dataset.key;
           const currentAmt = monthlyEntries[key]?.amount !== undefined ? monthlyEntries[key].amount : null;
-          const editor = createInlineEditor(key, currentAmt, (newAmount) => {
+          const editor = createInlineEditor(key, currentAmt, async (newAmount) => {
             if (!monthlyEntries[key]) monthlyEntries[key] = { paid: false };
             monthlyEntries[key].amount = (newAmount !== null && !isNaN(newAmount)) ? newAmount : null;
             if (monthlyEntries[key].amount === 0) monthlyEntries[key].paid = true;
@@ -681,6 +730,13 @@
               monthlyEntries[key].paid = false;
             }
             saveEntries();
+            try {
+              await saveEntryToSheet(key, monthlyEntries[key].amount, monthlyEntries[key].paid);
+              showSyncMessage("Synced to Google Sheet");
+              await loadAllData();
+            } catch (err) {
+              showSyncMessage("Sync failed: " + err.message, true);
+            }
             renderPlanner();
           });
           actionCell.innerHTML = '';
@@ -690,27 +746,21 @@
       
       const toggleBtn = actionCell.querySelector('.toggle-paid-btn');
       if (toggleBtn) {
-        toggleBtn.addEventListener('click', () => {
-
+        toggleBtn.addEventListener('click', async () => {
           const key = toggleBtn.dataset.key;
-
           if (!monthlyEntries[key]) {
-
-            monthlyEntries[key] = {
-
-              amount: r.amount,
-              paid: r.paid
-
-            };
-
+            monthlyEntries[key] = { amount: r.amount, paid: r.paid };
           }
-
           monthlyEntries[key].paid = !monthlyEntries[key].paid;
-
           saveEntries();
-
+          try {
+            await saveEntryToSheet(key, monthlyEntries[key].amount, monthlyEntries[key].paid);
+            showSyncMessage("Synced to Google Sheet");
+            await loadAllData();
+          } catch (err) {
+            showSyncMessage("Sync failed: " + err.message, true);
+          }
           renderPlanner();
-
         });
       }
     });
@@ -733,7 +783,7 @@
       delBtn.innerText = "Delete";
       delBtn.style.borderColor = "#ef4444";
       delBtn.style.color = "#b91c1c";
-      delBtn.onclick = () => { if(confirm("Delete card?")) { cardMasters.splice(idx,1); renderCardsManager(); if(document.getElementById("plannerMonthFilter").value) renderPlanner(); } };
+      delBtn.onclick = async () => { if(confirm("Delete card?")) { try { await deleteCardFromSheet(card); showSyncMessage("Card deleted and synced"); await loadAllData(); renderCardsManager(); if(document.getElementById("plannerMonthFilter").value) renderPlanner(); } catch(err) { showSyncMessage("Delete failed: " + err.message, true); } } };
       row.insertCell(5).appendChild(delBtn);
     });
   }
@@ -755,33 +805,49 @@
       delBtn.innerText = "Delete";
       delBtn.style.borderColor = "#ef4444";
       delBtn.style.color = "#b91c1c";
-      delBtn.onclick = () => { if(confirm("Delete loan?")) { loanMasters.splice(idx,1); renderLoansManager(); if(document.getElementById("plannerMonthFilter").value) renderPlanner(); } };
+      delBtn.onclick = async () => { if(confirm("Delete loan?")) { try { await deleteLoanFromSheet(loan); showSyncMessage("Loan deleted and synced"); await loadAllData(); renderLoansManager(); if(document.getElementById("plannerMonthFilter").value) renderPlanner(); } catch(err) { showSyncMessage("Delete failed: " + err.message, true); } } };
       row.insertCell(5).appendChild(delBtn);
     });
   }
   
-  function addNewCard() {
+  async function addNewCard() {
     const owner = document.getElementById("newCardOwner").value;
     const bank = document.getElementById("newCardBank").value.trim();
     const cardName = document.getElementById("newCardName").value.trim();
     let stmtDay = parseInt(document.getElementById("newCardStmtDay").value);
     let grace = parseInt(document.getElementById("newCardGrace").value);
     if (!bank || !cardName || isNaN(stmtDay) || isNaN(grace)) { alert("Fill all fields"); return; }
-    cardMasters.push({ owner, bank, card: cardName, statementDay: Math.min(28, Math.max(1, stmtDay)), grace });
+    const newCard={ owner, bank, card: cardName, statementDay: Math.min(28, Math.max(1, stmtDay)), grace };
+    try {
+      await addCardToSheet(newCard);
+      showSyncMessage("Card added and synced");
+      await loadAllData();
+    } catch(err) {
+      showSyncMessage("Add card failed: " + err.message, true);
+      return;
+    }
     renderCardsManager();
     if (document.getElementById("plannerMonthFilter").value) renderPlanner();
     document.getElementById("newCardBank").value = "";
     document.getElementById("newCardName").value = "New Card";
   }
   
-  function addNewLoan() {
+  async function addNewLoan() {
     const owner = document.getElementById("newLoanOwner").value;
     const bank = document.getElementById("newLoanBank").value.trim();
     const reason = document.getElementById("newLoanReason").value.trim();
     let dueDay = parseInt(document.getElementById("newLoanDueDay").value);
     let amount = parseFloat(document.getElementById("newLoanAmount").value);
     if (!bank || !reason || isNaN(dueDay) || isNaN(amount)) { alert("Fill all fields"); return; }
-    loanMasters.push({ owner, bank, reason, dueDay: Math.min(28, Math.max(1, dueDay)), amount });
+    const newLoan={ owner, bank, reason, dueDay: Math.min(28, Math.max(1, dueDay)), amount };
+    try {
+      await addLoanToSheet(newLoan);
+      showSyncMessage("Loan added and synced");
+      await loadAllData();
+    } catch(err) {
+      showSyncMessage("Add loan failed: " + err.message, true);
+      return;
+    }
     renderLoansManager();
     if (document.getElementById("plannerMonthFilter").value) renderPlanner();
     document.getElementById("newLoanBank").value = "";
@@ -807,7 +873,7 @@
     URL.revokeObjectURL(link.href);
   }
   
-  function init() {
+  async function init() {
     const today = new Date();
 
     let year = today.getFullYear();
@@ -827,6 +893,7 @@
       `${year}-${String(month).padStart(2, '0')}`;
     document.getElementById("plannerMonthFilter").value = defaultMonth;
     document.getElementById("ownerFilter").value = "all";
+    await loadAllData();
     renderCardsManager();
     renderLoansManager();
     renderPlanner();
@@ -852,22 +919,6 @@
     });
   }
   
-
-  document.getElementById("saveApiUrl")?.addEventListener("click", () => {
-    const url = document.getElementById("apiUrlInput").value.trim();
-    if(url && url.includes("script.google.com")){
-      API_URL = url;
-      localStorage.setItem("finance_api_url", url);
-      document.getElementById("apiStatus").innerHTML = "✅ API URL saved";
-    } else {
-      document.getElementById("apiStatus").innerHTML = "❌ Invalid Apps Script URL";
-    }
-  });
-
-  if(document.getElementById("apiUrlInput")){
-    document.getElementById("apiUrlInput").value = API_URL;
-  }
-
 
   init();
 </script>
